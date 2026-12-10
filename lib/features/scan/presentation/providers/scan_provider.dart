@@ -10,6 +10,7 @@ class ScanProvider extends ChangeNotifier {
 
   ScanRecord? _currentScan;
   List<DetectedItem> _reviewItems = [];
+  final List<DetectedItem> _manualItems = [];
   bool _isProcessing = false;
   String? _errorMessage;
 
@@ -57,7 +58,7 @@ class ScanProvider extends ChangeNotifier {
     try {
       final scanRecord = await _scanRepository.processImage(imagePath);
       _currentScan = scanRecord;
-      _reviewItems = List.from(scanRecord.items);
+      _reviewItems = List.from(scanRecord.items)..addAll(_manualItems);
       _isProcessing = false;
       notifyListeners();
       return true;
@@ -72,18 +73,25 @@ class ScanProvider extends ChangeNotifier {
   void updateReviewItem(int index, DetectedItem updatedItem) {
     if (index >= 0 && index < _reviewItems.length) {
       _reviewItems[index] = updatedItem;
+      final manualIndex =
+          _manualItems.indexWhere((item) => item.id == updatedItem.id);
+      if (manualIndex != -1) {
+        _manualItems[manualIndex] = updatedItem;
+      }
       notifyListeners();
     }
   }
 
   void removeReviewItem(int index) {
     if (index >= 0 && index < _reviewItems.length) {
-      _reviewItems.removeAt(index);
+      final removed = _reviewItems.removeAt(index);
+      _manualItems.removeWhere((item) => item.id == removed.id);
       notifyListeners();
     }
   }
 
   void addReviewItem(DetectedItem newItem) {
+    _manualItems.add(newItem);
     _reviewItems.add(newItem);
     notifyListeners();
   }
@@ -91,6 +99,7 @@ class ScanProvider extends ChangeNotifier {
   void resetScan() {
     _currentScan = null;
     _reviewItems = [];
+    _manualItems.clear();
     _isProcessing = false;
     _errorMessage = null;
     notifyListeners();

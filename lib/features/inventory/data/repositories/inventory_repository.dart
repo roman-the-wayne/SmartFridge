@@ -36,20 +36,25 @@ class InventoryRepository {
     final db = await dbHelper.database;
     final now = DateTime.now().toIso8601String();
 
-    await db.transaction((txn) async {
-      for (final item in confirmedItems) {
-        // 1. Resolve product in catalog
-        String productId = item.matchedProductId ?? '';
-        if (productId.isEmpty) {
-          final catalogItem = await catalogRepository.createOrGetProduct(
-            item.rawName,
-            'Прочее',
-            item.unit,
-          );
-          productId = catalogItem.id;
-        }
+    final resolvedProductIds = <String>[];
+    for (final item in confirmedItems) {
+      var productId = item.matchedProductId ?? '';
+      if (productId.isEmpty) {
+        final catalogItem = await catalogRepository.createOrGetProduct(
+          item.rawName,
+          'Прочее',
+          item.unit,
+        );
+        productId = catalogItem.id;
+      }
+      resolvedProductIds.add(productId);
+    }
 
-        // 2. Check existing item in fridge inventory
+    await db.transaction((txn) async {
+      for (var i = 0; i < confirmedItems.length; i++) {
+        final item = confirmedItems[i];
+        final productId = resolvedProductIds[i];
+
         final List<Map<String, dynamic>> existing = await txn.query(
           'fridge_inventory',
           where: 'product_id = ?',
@@ -57,7 +62,6 @@ class InventoryRepository {
         );
 
         if (existing.isNotEmpty) {
-          // Update quantity (Restock overwrite)
           final existingId = existing.first['id'] as String;
           await txn.update(
             'fridge_inventory',
@@ -70,8 +74,7 @@ class InventoryRepository {
             whereArgs: [existingId],
           );
         } else {
-          // Insert new product into inventory
-          final invId = 'inv_${DateTime.now().microsecondsSinceEpoch}';
+          final invId = 'inv_${DateTime.now().microsecondsSinceEpoch}_$i';
           await txn.insert(
             'fridge_inventory',
             {

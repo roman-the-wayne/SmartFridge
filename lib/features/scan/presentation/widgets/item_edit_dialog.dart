@@ -14,6 +14,7 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
   late TextEditingController _nameController;
   late TextEditingController _quantityController;
   late String _selectedUnit;
+  String? _nameError;
 
   final List<String> _units = ['шт', 'л', 'г', 'кг', 'уп', 'мл'];
 
@@ -48,10 +49,18 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
           children: [
             TextField(
               controller: _nameController,
-              decoration: const InputDecoration(
+              autofocus: true,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
                 labelText: 'Название продукта',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
+                errorText: _nameError,
               ),
+              onChanged: (_) {
+                if (_nameError != null) {
+                  setState(() => _nameError = null);
+                }
+              },
             ),
             const SizedBox(height: 16),
             Row(
@@ -98,7 +107,10 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
             final name = _nameController.text.trim();
             final qty = double.tryParse(_quantityController.text) ?? 1.0;
 
-            if (name.isEmpty) return;
+            if (name.isEmpty) {
+              setState(() => _nameError = 'Введите название продукта');
+              return;
+            }
 
             if (isEditing) {
               final updated = widget.item!.copyWith(
