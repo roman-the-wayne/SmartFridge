@@ -1,20 +1,20 @@
 import '../../../../core/database/database_helper.dart';
-import '../../../../core/network/gemini_service.dart';
+import '../../../../core/network/deepseek_service.dart';
 import '../../../catalog/data/repositories/catalog_repository.dart';
 import '../../domain/models/detected_item.dart';
 import '../../domain/models/scan_record.dart';
 
 class ScanRepository {
   final DatabaseHelper dbHelper;
-  final GeminiService geminiService;
+  final DeepSeekService deepSeekService;
   final CatalogRepository catalogRepository;
 
   ScanRepository({
     DatabaseHelper? dbHelper,
-    GeminiService? geminiService,
+    DeepSeekService? deepSeekService,
     CatalogRepository? catalogRepository,
   })  : dbHelper = dbHelper ?? DatabaseHelper.instance,
-        geminiService = geminiService ?? GeminiService(),
+        deepSeekService = deepSeekService ?? DeepSeekService(),
         catalogRepository = catalogRepository ?? CatalogRepository();
 
   Future<ScanRecord> processImage(String imagePath) async {
@@ -32,8 +32,8 @@ class ScanRepository {
     await db.insert('scans', scanRecord.toMap());
 
     try {
-      // 2. Call VLM (Gemini)
-      final rawItems = await geminiService.analyzeFridgeImage(imagePath);
+      // 2. Call VLM (DeepSeek)
+      final rawItems = await deepSeekService.analyzeFridgeImage(imagePath);
 
       // 3. Process & Match with Catalog
       final List<DetectedItem> detectedItems = [];

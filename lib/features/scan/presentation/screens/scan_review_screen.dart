@@ -12,6 +12,7 @@ class ScanReviewScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scanProvider = context.watch<ScanProvider>();
+    final invProvider = context.watch<InventoryProvider>();
     final scan = scanProvider.currentScan;
     final items = scanProvider.reviewItems;
 
@@ -41,12 +42,30 @@ class ScanReviewScreen extends StatelessWidget {
                 children: [
                   CircularProgressIndicator(),
                   SizedBox(height: 16),
-                  Text('Gemini распознаёт продукты на фото...'),
+                  Text('DeepSeek распознаёт продукты на фото...'),
                 ],
               ),
             )
           : Column(
               children: [
+                if (scanProvider.errorMessage != null)
+                  Container(
+                    width: double.infinity,
+                    color: Colors.red.shade50,
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.error_outline, color: Colors.red),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            scanProvider.errorMessage!,
+                            style: const TextStyle(color: Colors.red),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (scan != null && File(scan.imagePath).existsSync())
                   Container(
                     height: 180,
@@ -176,23 +195,44 @@ class ScanReviewScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    icon: const Icon(Icons.check),
+                    icon: invProvider.isLoading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.deepPurple,
+                            ),
+                          )
+                        : const Icon(Icons.check),
                     label: const Text(
                       'Сохранить в холодильник',
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                     ),
-                    onPressed: items.isEmpty
+                    onPressed: items.isEmpty || invProvider.isLoading
                         ? null
                         : () async {
-                            final invProvider = context.read<InventoryProvider>();
-                            await invProvider.applyScanRestock(items);
-                            scanProvider.resetScan();
-                            if (context.mounted) {
-                              Navigator.of(context).pop();
-                              ScaffoldMessenger.of(context).showSnackBar(
+                            final messenger = ScaffoldMessenger.of(context);
+                            final navigator = Navigator.of(context);
+                            final success =
+                                await invProvider.applyScanRestock(items);
+                            if (success) {
+                              scanProvider.resetScan();
+                              navigator.pop();
+                              messenger.showSnackBar(
                                 const SnackBar(
                                   content: Text('Инвентарь успешно обновлён!'),
                                   backgroundColor: Colors.green,
+                                ),
+                              );
+                            } else {
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    invProvider.errorMessage ??
+                                        'Не удалось сохранить продукты',
+                                  ),
+                                  backgroundColor: Colors.red,
                                 ),
                               );
                             }

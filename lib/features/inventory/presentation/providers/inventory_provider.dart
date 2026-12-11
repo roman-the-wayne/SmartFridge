@@ -34,17 +34,20 @@ class InventoryProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> applyScanRestock(List<DetectedItem> confirmedItems) async {
+  Future<bool> applyScanRestock(List<DetectedItem> confirmedItems) async {
     _isLoading = true;
+    _errorMessage = null;
     notifyListeners();
 
     try {
       await _repository.applyScanRestock(confirmedItems);
       await loadInventory();
+      return true;
     } catch (e) {
       _errorMessage = 'Ошибка при сохранении остатков: $e';
       _isLoading = false;
       notifyListeners();
+      return false;
     }
   }
 
