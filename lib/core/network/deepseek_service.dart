@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 
 class DeepSeekService {
@@ -23,7 +24,9 @@ class DeepSeekService {
   Future<List<Map<String, dynamic>>> analyzeFridgeImage(
     String imagePath,
   ) async {
-    if (apiKey.isEmpty) {
+    final effectiveApiKey = await _getEffectiveApiKey();
+
+    if (effectiveApiKey.isEmpty) {
       debugPrint(
         'Warning: DeepSeek API Key is missing. Returning mock recognition data.',
       );
@@ -41,7 +44,7 @@ class DeepSeekService {
             headers: {
               'Content-Type': 'application/json',
               'Accept': 'application/json',
-              'Authorization': 'Bearer $apiKey',
+              'Authorization': 'Bearer $effectiveApiKey',
             },
             body: jsonEncode({
               'model': model,
@@ -120,6 +123,63 @@ class DeepSeekService {
         ? '${singleLine.substring(0, 600)}...'
         : singleLine;
   }
+
+  Future<String> _getEffectiveApiKey() async {
+    if (apiKey.isNotEmpty) {
+      return apiKey;
+    }
+
+    // 1. Проверка ключа, переданного через --dart-define=DEEPSEEK_API_KEY=...
+    const envDefineKey =
+        String.fromEnvironment('DEEPSEEK_API_KEY', defaultValue: '');
+    if (envDefineKey.isNotEmpty) {
+      return envDefineKey;
+    }
+
+    // 2. Из локального файла assets/env или .env (Desktop / Local)
+    for (final path in ['assets/env', '.env']) {
+      try {
+        final file = File(path);
+        if (await file.exists()) {
+          final lines = await file.readAsLines();
+          final key = _parseEnvKey(lines);
+          if (key.isNotEmpty) return key;
+        }
+      } catch (_) {}
+    }
+
+    // 3. Из ассетов Flutter (assets/env или .env на эмуляторе/телефоне)
+    for (final assetPath in ['assets/env', '.env']) {
+      try {
+        final content = await rootBundle.loadString(assetPath);
+        final lines = content.split('\n');
+        final key = _parseEnvKey(lines);
+        if (key.isNotEmpty) return key;
+      } catch (_) {}
+    }
+
+    return '';
+  }
+
+
+
+  String _parseEnvKey(List<String> lines) {
+    for (final line in lines) {
+      final trimmed = line.trim();
+      if (trimmed.startsWith('DEEPSEEK_API_KEY=')) {
+        var key = trimmed.substring('DEEPSEEK_API_KEY='.length).trim();
+        if ((key.startsWith('"') && key.endsWith('"')) ||
+            (key.startsWith("'") && key.endsWith("'"))) {
+          key = key.substring(1, key.length - 1);
+        }
+        if (key.isNotEmpty && key != 'sk-your-key-here') {
+          return key;
+        }
+      }
+    }
+    return '';
+  }
+
 
   String _normalizedBaseUrl() {
     final url = baseUrl.trim();

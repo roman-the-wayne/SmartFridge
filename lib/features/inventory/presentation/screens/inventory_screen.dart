@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import '../../../../core/utils/error_dialog.dart';
 import '../../../scan/presentation/providers/scan_provider.dart';
 import '../../../scan/presentation/screens/scan_review_screen.dart';
 import '../providers/inventory_provider.dart';
@@ -47,10 +48,18 @@ class InventoryScreen extends StatelessWidget {
     if (source != null && context.mounted) {
       final imagePath = await scanProvider.pickImage(source);
       if (imagePath != null && context.mounted) {
-        scanProvider.processImage(imagePath);
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const ScanReviewScreen()),
-        );
+        final success = await scanProvider.processImage(imagePath);
+        if (success && context.mounted) {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const ScanReviewScreen()),
+          );
+        } else if (!success && context.mounted) {
+          showUniversalErrorDialog(
+            context,
+            title: 'Ошибка доступа к нейросети',
+            message: scanProvider.errorMessage ?? 'Не удалось получить доступ к нейросети Gemini.',
+          );
+        }
       }
     }
   }
