@@ -19,9 +19,19 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: _createDB,
+      onUpgrade: _onUpgrade,
     );
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      final todayStr = DateTime.now().toIso8601String().split('T')[0];
+      await db.execute('''
+        ALTER TABLE fridge_inventory ADD COLUMN date_str TEXT NOT NULL DEFAULT '$todayStr'
+      ''');
+    }
   }
 
   Future<void> _createDB(Database db, int version) async {
@@ -65,13 +75,14 @@ class DatabaseHelper {
     await db.execute('''
       CREATE TABLE fridge_inventory (
         id TEXT PRIMARY KEY,
-        product_id TEXT NOT NULL UNIQUE,
+        product_id TEXT NOT NULL,
+        date_str TEXT NOT NULL,
         quantity REAL NOT NULL,
         unit TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         FOREIGN KEY (product_id) REFERENCES product_catalog (id) ON DELETE CASCADE
       )
-    ''');
+    ''');;
 
     // Seed default product catalog
     await _seedDefaultCatalog(db);

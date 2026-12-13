@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/utils/error_dialog.dart';
+import '../../../scan/domain/models/detected_item.dart';
 import '../../../scan/presentation/providers/scan_provider.dart';
 import '../../../scan/presentation/screens/scan_review_screen.dart';
+import '../../../scan/presentation/widgets/item_edit_dialog.dart';
 import '../providers/inventory_provider.dart';
+import '../widgets/date_selector_header.dart';
 
 class InventoryScreen extends StatelessWidget {
   const InventoryScreen({super.key});
@@ -57,10 +60,24 @@ class InventoryScreen extends StatelessWidget {
           showUniversalErrorDialog(
             context,
             title: 'Ошибка доступа к нейросети',
-            message: scanProvider.errorMessage ?? 'Не удалось получить доступ к нейросети Gemini.',
+            message: scanProvider.errorMessage ?? 'Не удалось получить доступ к нейросети.',
           );
         }
       }
+    }
+  }
+
+  Future<void> _addManualItem(BuildContext context, InventoryProvider invProvider) async {
+    final newItem = await showDialog<DetectedItem>(
+      context: context,
+      builder: (ctx) => const ItemEditDialog(),
+    );
+    if (newItem != null) {
+      await invProvider.addManualItem(
+        rawName: newItem.rawName,
+        quantity: newItem.quantity,
+        unit: newItem.unit,
+      );
     }
   }
 
@@ -69,115 +86,151 @@ class InventoryScreen extends StatelessWidget {
     final inventoryProvider = context.watch<InventoryProvider>();
     final scanProvider = context.read<ScanProvider>();
 
+    final dateLabel = InventoryProvider.formatDateLabel(inventoryProvider.selectedDate);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Мой Холодильник'),
         centerTitle: true,
         actions: [
           IconButton(
+            icon: const Icon(Icons.add),
+            tooltip: 'Добавить продукт вручную',
+            onPressed: () => _addManualItem(context, inventoryProvider),
+          ),
+          IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: () => inventoryProvider.loadInventory(),
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () => inventoryProvider.loadInventory(),
-        child: inventoryProvider.isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : inventoryProvider.errorMessage != null
-                ? Center(
-                    child: Text(
-                      inventoryProvider.errorMessage!,
-                      style: const TextStyle(color: Colors.red),
-                    ),
-                  )
-                : inventoryProvider.items.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.kitchen_outlined, size: 80, color: Colors.grey),
-                            const SizedBox(height: 16),
-                            const Text(
-                              'Холодильник пуст',
-                              style: TextStyle(fontSize: 18, color: Colors.grey),
+      body: Column(
+        children: [
+          DateSelectorHeader(
+            selectedDate: inventoryProvider.selectedDate,
+            onDateSelected: (date) => inventoryProvider.setSelectedDate(date),
+          ),
+          Expanded(
+            child: GestureDetector(
+              onHorizontalDragEnd: (details) {
+                if (details.primaryVelocity != null) {
+                  if (details.primaryVelocity! < -200) {
+                    inventoryProvider.nextDay();
+                  } else if (details.primaryVelocity! > 200) {
+                    inventoryProvider.previousDay();
+                  }
+                }
+              },
+              child: RefreshIndicator(
+                onRefresh: () => inventoryProvider.loadInventory(),
+                child: inventoryProvider.isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : inventoryProvider.errorMessage != null
+                        ? Center(
+                            child: Text(
+                              inventoryProvider.errorMessage!,
+                              style: const TextStyle(color: Colors.red),
                             ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Загрузите снимки холодильника, чтобы занести продукты',
-                              style: TextStyle(fontSize: 14, color: Colors.grey),
-                            ),
-                          ],
-                        ),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.all(12),
-                        itemCount: inventoryProvider.items.length,
-                        itemBuilder: (context, index) {
-                          final item = inventoryProvider.items[index];
-                          return Card(
-                            margin: const EdgeInsets.symmetric(vertical: 6),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor: Colors.deepPurple.shade50,
-                                child: Text(
-                                  item.productName.isNotEmpty
-                                      ? item.productName[0].toUpperCase()
-                                      : '?',
-                                  style: const TextStyle(
-                                    color: Colors.deepPurple,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              title: Text(
-                                item.productName,
-                                style: const TextStyle(fontWeight: FontWeight.bold),
-                              ),
-                              subtitle: Text('Категория: ${item.category}'),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    icon: const Icon(Icons.remove_circle_outline),
-                                    onPressed: () {
-                                      inventoryProvider.updateQuantity(
-                                        item.id,
-                                        item.quantity - 1,
-                                      );
-                                    },
-                                  ),
-                                  Text(
-                                    '${item.quantity.toStringAsFixed(item.quantity % 1 == 0 ? 0 : 1)} ${item.unit}',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 15,
+                          )
+                        : inventoryProvider.items.isEmpty
+                            ? Center(
+                                child: SingleChildScrollView(
+                                  physics: const AlwaysScrollableScrollPhysics(),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(32.0),
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        const Icon(Icons.kitchen_outlined, size: 80, color: Colors.grey),
+                                        const SizedBox(height: 16),
+                                        Text(
+                                          'На $dateLabel нет продуктов',
+                                          style: const TextStyle(fontSize: 18, color: Colors.grey, fontWeight: FontWeight.bold),
+                                          textAlign: TextAlign.center,
+                                        ),
+                                        const SizedBox(height: 8),
+                                        const Text(
+                                          'Нажмите + или загрузите снимки холодильника, чтобы занести продукты',
+                                          style: TextStyle(fontSize: 14, color: Colors.grey),
+                                          textAlign: TextAlign.center,
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  IconButton(
-                                    icon: const Icon(Icons.add_circle_outline),
-                                    onPressed: () {
-                                      inventoryProvider.updateQuantity(
-                                        item.id,
-                                        item.quantity + 1,
-                                      );
-                                    },
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20),
-                                    onPressed: () {
-                                      inventoryProvider.removeItem(item.id);
-                                    },
-                                  ),
-                                ],
+                                ),
+                              )
+                            : ListView.builder(
+                                padding: const EdgeInsets.all(12),
+                                itemCount: inventoryProvider.items.length,
+                                itemBuilder: (context, index) {
+                                  final item = inventoryProvider.items[index];
+                                  return Card(
+                                    margin: const EdgeInsets.symmetric(vertical: 6),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: ListTile(
+                                      leading: CircleAvatar(
+                                        backgroundColor: Colors.deepPurple.shade50,
+                                        child: Text(
+                                          item.productName.isNotEmpty
+                                              ? item.productName[0].toUpperCase()
+                                              : '?',
+                                          style: const TextStyle(
+                                            color: Colors.deepPurple,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                      title: Text(
+                                        item.productName,
+                                        style: const TextStyle(fontWeight: FontWeight.bold),
+                                      ),
+                                      subtitle: Text('Категория: ${item.category}'),
+                                      trailing: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton(
+                                            icon: const Icon(Icons.remove_circle_outline),
+                                            onPressed: () {
+                                              inventoryProvider.updateQuantity(
+                                                item.id,
+                                                item.quantity - 1,
+                                              );
+                                            },
+                                          ),
+                                          Text(
+                                            '${item.quantity.toStringAsFixed(item.quantity % 1 == 0 ? 0 : 1)} ${item.unit}',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 15,
+                                            ),
+                                          ),
+                                          IconButton(
+                                            icon: const Icon(Icons.add_circle_outline),
+                                            onPressed: () {
+                                              inventoryProvider.updateQuantity(
+                                                item.id,
+                                                item.quantity + 1,
+                                              );
+                                            },
+                                          ),
+                                          IconButton(
+                                            icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20),
+                                            onPressed: () {
+                                              inventoryProvider.removeItem(item.id);
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
-                            ),
-                          );
-                        },
-                      ),
+              ),
+            ),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showScanSourceBottomSheet(context, scanProvider),

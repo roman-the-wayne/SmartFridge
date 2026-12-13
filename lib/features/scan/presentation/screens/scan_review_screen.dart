@@ -15,6 +15,7 @@ class ScanReviewScreen extends StatelessWidget {
     final invProvider = context.watch<InventoryProvider>();
     final scan = scanProvider.currentScan;
     final items = scanProvider.reviewItems;
+    final dateLabel = InventoryProvider.formatDateLabel(invProvider.selectedDate);
 
     return Scaffold(
       appBar: AppBar(
@@ -100,9 +101,9 @@ class ScanReviewScreen extends StatelessWidget {
                               fontWeight: FontWeight.bold,
                             ),
                       ),
-                      const Text(
-                        'Режим: Restock (Обновление)',
-                        style: TextStyle(color: Colors.deepPurple, fontSize: 12),
+                      Text(
+                        'Дата: $dateLabel',
+                        style: const TextStyle(color: Colors.deepPurple, fontSize: 13, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -205,9 +206,9 @@ class ScanReviewScreen extends StatelessWidget {
                             ),
                           )
                         : const Icon(Icons.check),
-                    label: const Text(
-                      'Сохранить в холодильник',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    label: Text(
+                      'Сохранить в холодильник ($dateLabel)',
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                     ),
                     onPressed: items.isEmpty || invProvider.isLoading
                         ? null
@@ -215,13 +216,13 @@ class ScanReviewScreen extends StatelessWidget {
                             final messenger = ScaffoldMessenger.of(context);
                             final navigator = Navigator.of(context);
                             final success =
-                                await invProvider.applyScanRestock(items);
+                                await invProvider.applyScanRestock(items, date: invProvider.selectedDate);
                             if (success) {
                               scanProvider.resetScan();
                               navigator.pop();
                               messenger.showSnackBar(
-                                const SnackBar(
-                                  content: Text('Инвентарь успешно обновлён!'),
+                                SnackBar(
+                                  content: Text('Инвентарь на $dateLabel успешно обновлён!'),
                                   backgroundColor: Colors.green,
                                 ),
                               );

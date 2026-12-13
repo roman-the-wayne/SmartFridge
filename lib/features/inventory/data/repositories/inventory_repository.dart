@@ -11,12 +11,14 @@ class InventoryRepository {
       : dbHelper = dbHelper ?? DatabaseHelper.instance,
         catalogRepository = catalogRepository ?? CatalogRepository();
 
-  Future<List<InventoryItem>> getInventoryItems() async {
+  Future<List<InventoryItem>> getInventoryItems([String? dateStr]) async {
+    final targetDate = dateStr ?? DateTime.now().toIso8601String().split('T')[0];
     final db = await dbHelper.database;
     final List<Map<String, dynamic>> maps = await db.rawQuery('''
       SELECT 
         fi.id, 
         fi.product_id, 
+        fi.date_str,
         fi.quantity, 
         fi.unit, 
         fi.updated_at,
@@ -24,15 +26,15 @@ class InventoryRepository {
         pc.category
       FROM fridge_inventory fi
       JOIN product_catalog pc ON fi.product_id = pc.id
+      WHERE fi.date_str = ?
       ORDER BY pc.category, pc.canonical_name
-    ''');
+    ''', [targetDate]);
 
     return maps.map((map) => InventoryItem.fromMap(map)).toList();
   }
 
-  /// Restock logic: Updates product quantity in fridge inventory to match new scan results.
-  /// Example: If eggs were 5 before, and scan has 3, quantity becomes 3.
-  Future<void> applyScanRestock(List<DetectedItem> confirmedItems) async {
+  /// Restock logic: Updates product quantity in fridge inventory for a specific date to match new scan results.
+  Future<void> applyScanRestock(List<DetectedItem> confirmedItems, String targetDateStr) async {
     final db = await dbHelper.database;
     final now = DateTime.now().toIso8601String();
 
@@ -57,8 +59,8 @@ class InventoryRepository {
 
         final List<Map<String, dynamic>> existing = await txn.query(
           'fridge_inventory',
-          where: 'product_id = ?',
-          whereArgs: [productId],
+          where: 'product_id = ? AND date_str = ?',
+          whereArgs: [productId, targetDateStr],
         );
 
         if (existing.isNotEmpty) {
@@ -80,6 +82,7 @@ class InventoryRepository {
             {
               'id': invId,
               'product_id': productId,
+              'date_str': targetDateStr,
               'quantity': item.quantity,
               'unit': item.unit,
               'updated_at': now,
@@ -88,6 +91,57 @@ class InventoryRepository {
         }
       }
     });
+  }
+
+  Future<void> addOrUpdateManualItem({
+    required String rawName,
+    required double quantity,
+    required String unit,
+    required String dateStr,
+    String category = 'Прочее',
+  }) async {
+    final catalogItem = await catalogRepository.createOrGetProduct(
+      rawName,
+      category,
+      unit,
+    );
+
+    final db = await dbHelper.database;
+    final now = DateTime.now().toIso8601String();
+
+    final existing = await db.query(
+      'fridge_inventory',
+      where: 'product_id = ? AND date_str = ?',
+      whereArgs: [catalogItem.id, dateStr],
+    );
+
+    if (existing.isNotEmpty) {
+      final existingId = existing.first['id'] as String;
+      final currentQty = (existing.first['quantity'] as num).toDouble();
+      await db.update(
+        'fridge_inventory',
+        {
+          'quantity': currentQty + quantity,
+          'unit': unit,
+          'updated_at': now,
+        },
+        where: 'id = ?',
+        whereArgs: [existingId],
+      );
+    } else {
+      final invId = 'inv_${DateTime.now().microsecondsSinceEpoch}';
+      await db.insert(
+        'fridge_inventory',
+        {
+          'id': invId,
+          'product_id': catalogItem.id,
+          'date_str': dateStr,
+          'quantity': quantity,
+          'unit': unit,
+          'updated_at': now,
+        },
+      );
+    }
   }
 
   Future<void> updateItemQuantity(String inventoryId, double newQuantity) async {
