@@ -91,15 +91,9 @@ class InventoryScreen extends StatelessWidget {
     if (item.isExpired) {
       color = Colors.red;
       text = 'Просрочено (${item.expiryDate.day.toString().padLeft(2, '0')}.${item.expiryDate.month.toString().padLeft(2, '0')})';
-    } else if (days == 0) {
-      color = Colors.deepOrange;
-      text = 'Срок истекает сегодня!';
-    } else if (days == 1) {
-      color = Colors.orange;
-      text = 'Испортится завтра';
     } else if (item.isExpiringSoon) {
       color = Colors.amber.shade800;
-      text = 'Испортится через $days дн.';
+      text = days == 0 ? 'Срок истекает сегодня!' : 'Испортится завтра!';
     } else {
       color = Colors.green;
       text = 'Годен до ${item.expiryDate.day.toString().padLeft(2, '0')}.${item.expiryDate.month.toString().padLeft(2, '0')}';

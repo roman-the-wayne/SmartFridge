@@ -31,7 +31,7 @@ class InventoryItem {
   }
 
   bool get isExpired => daysUntilExpiry < 0;
-  bool get isExpiringSoon => daysUntilExpiry >= 0 && daysUntilExpiry <= 2;
+  bool get isExpiringSoon => daysUntilExpiry >= 0 && daysUntilExpiry < 2;
 
   Map<String, dynamic> toMap() {
     return {
