@@ -7,6 +7,7 @@ import '../../../scan/presentation/providers/scan_provider.dart';
 import '../../../scan/presentation/screens/scan_review_screen.dart';
 import '../../../scan/presentation/widgets/item_edit_dialog.dart';
 import '../providers/inventory_provider.dart';
+import '../../domain/models/inventory_item.dart';
 import '../widgets/date_selector_header.dart';
 
 class InventoryScreen extends StatelessWidget {
@@ -77,8 +78,46 @@ class InventoryScreen extends StatelessWidget {
         rawName: newItem.rawName,
         quantity: newItem.quantity,
         unit: newItem.unit,
+        expiryDate: newItem.expiryDate,
       );
     }
+  }
+
+  Widget _buildExpiryBadge(BuildContext context, InventoryItem item) {
+    final days = item.daysUntilExpiry;
+    Color color;
+    String text;
+
+    if (item.isExpired) {
+      color = Colors.red;
+      text = 'Просрочено (${item.expiryDate.day.toString().padLeft(2, '0')}.${item.expiryDate.month.toString().padLeft(2, '0')})';
+    } else if (days == 0) {
+      color = Colors.deepOrange;
+      text = 'Срок истекает сегодня!';
+    } else if (days == 1) {
+      color = Colors.orange;
+      text = 'Испортится завтра';
+    } else if (item.isExpiringSoon) {
+      color = Colors.amber.shade800;
+      text = 'Испортится через $days дн.';
+    } else {
+      color = Colors.green;
+      text = 'Годен до ${item.expiryDate.day.toString().padLeft(2, '0')}.${item.expiryDate.month.toString().padLeft(2, '0')}';
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withOpacity(0.4)),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold),
+      ),
+    );
   }
 
   @override
@@ -186,7 +225,14 @@ class InventoryScreen extends StatelessWidget {
                                         item.productName,
                                         style: const TextStyle(fontWeight: FontWeight.bold),
                                       ),
-                                      subtitle: Text('Категория: ${item.category}'),
+                                      subtitle: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text('Категория: ${item.category}'),
+                                          _buildExpiryBadge(context, item),
+                                        ],
+                                      ),
+                                      isThreeLine: true,
                                       trailing: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [

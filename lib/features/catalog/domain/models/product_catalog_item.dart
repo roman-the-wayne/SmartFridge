@@ -3,6 +3,7 @@ class ProductCatalogItem {
   final String canonicalName;
   final String category;
   final String defaultUnit;
+  final int defaultShelfLifeDays;
   final DateTime createdAt;
 
   ProductCatalogItem({
@@ -10,6 +11,7 @@ class ProductCatalogItem {
     required this.canonicalName,
     required this.category,
     required this.defaultUnit,
+    this.defaultShelfLifeDays = 7,
     required this.createdAt,
   });
 
@@ -19,6 +21,7 @@ class ProductCatalogItem {
       'canonical_name': canonicalName,
       'category': category,
       'default_unit': defaultUnit,
+      'default_shelf_life_days': defaultShelfLifeDays,
       'created_at': createdAt.toIso8601String(),
     };
   }
@@ -29,6 +32,7 @@ class ProductCatalogItem {
       canonicalName: map['canonical_name'] as String,
       category: map['category'] as String,
       defaultUnit: map['default_unit'] as String,
+      defaultShelfLifeDays: (map['default_shelf_life_days'] as num?)?.toInt() ?? 7,
       createdAt: DateTime.parse(map['created_at'] as String),
     );
   }

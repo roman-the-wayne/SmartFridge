@@ -14,6 +14,7 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
   late TextEditingController _nameController;
   late TextEditingController _quantityController;
   late String _selectedUnit;
+  late DateTime _expiryDate;
   String? _nameError;
 
   final List<String> _units = ['шт', 'л', 'г', 'кг', 'уп', 'мл'];
@@ -28,6 +29,7 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
     _selectedUnit = (widget.item != null && _units.contains(widget.item!.unit))
         ? widget.item!.unit
         : 'шт';
+    _expiryDate = widget.item?.expiryDate ?? DateTime.now().add(const Duration(days: 7));
   }
 
   @override
@@ -37,9 +39,24 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
     super.dispose();
   }
 
+  Future<void> _pickExpiryDate(BuildContext context) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _expiryDate,
+      firstDate: DateTime.now().subtract(const Duration(days: 30)),
+      lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+    );
+    if (picked != null) {
+      setState(() {
+        _expiryDate = picked;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isEditing = widget.item != null;
+    final formattedDate = '${_expiryDate.day.toString().padLeft(2, '0')}.${_expiryDate.month.toString().padLeft(2, '0')}.${_expiryDate.year}';
 
     return AlertDialog(
       title: Text(isEditing ? 'Редактировать продукт' : 'Добавить продукт'),
@@ -94,6 +111,27 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
                 ),
               ],
             ),
+            const SizedBox(height: 16),
+            InkWell(
+              onTap: () => _pickExpiryDate(context),
+              borderRadius: BorderRadius.circular(8),
+              child: InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: 'Срок годности (до)',
+                  border: OutlineInputBorder(),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      formattedDate,
+                      style: const TextStyle(fontWeight: FontWeight.w500),
+                    ),
+                    const Icon(Icons.calendar_today, size: 20, color: Colors.deepPurple),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -117,6 +155,7 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
                 rawName: name,
                 quantity: qty,
                 unit: _selectedUnit,
+                expiryDate: _expiryDate,
               );
               Navigator.of(context).pop(updated);
             } else {
@@ -127,6 +166,7 @@ class _ItemEditDialogState extends State<ItemEditDialog> {
                 quantity: qty,
                 unit: _selectedUnit,
                 confidence: 1.0,
+                expiryDate: _expiryDate,
               );
               Navigator.of(context).pop(newItem);
             }

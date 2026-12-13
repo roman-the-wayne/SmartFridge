@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../../../../core/database/database_helper.dart';
 import '../../data/repositories/inventory_repository.dart';
 import '../../domain/models/inventory_item.dart';
 import '../../../scan/domain/models/detected_item.dart';
@@ -73,7 +74,17 @@ class InventoryProvider extends ChangeNotifier {
     try {
       _items = await _repository.getInventoryItems(selectedDateStr);
     } catch (e) {
-      _errorMessage = 'Ошибка загрузки инвентаря: $e';
+      if (e.toString().contains('UNIQUE constraint failed') || e.toString().contains('DatabaseException')) {
+        DatabaseHelper.resetDatabaseInstance();
+        try {
+          _items = await _repository.getInventoryItems(selectedDateStr);
+          _errorMessage = null;
+        } catch (e2) {
+          _errorMessage = 'Ошибка загрузки инвентаря: $e2';
+        }
+      } else {
+        _errorMessage = 'Ошибка загрузки инвентаря: $e';
+      }
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -91,7 +102,19 @@ class InventoryProvider extends ChangeNotifier {
       await loadInventory();
       return true;
     } catch (e) {
-      _errorMessage = 'Ошибка при сохранении остатков: $e';
+      if (e.toString().contains('UNIQUE constraint failed')) {
+        DatabaseHelper.resetDatabaseInstance();
+        try {
+          final targetDateStr = date != null ? formatDateIso(date) : selectedDateStr;
+          await _repository.applyScanRestock(confirmedItems, targetDateStr);
+          await loadInventory();
+          return true;
+        } catch (e2) {
+          _errorMessage = 'Ошибка при сохранении остатков: $e2';
+        }
+      } else {
+        _errorMessage = 'Ошибка при сохранении остатков: $e';
+      }
       _isLoading = false;
       notifyListeners();
       return false;
@@ -103,6 +126,7 @@ class InventoryProvider extends ChangeNotifier {
     required double quantity,
     required String unit,
     String category = 'Прочее',
+    DateTime? expiryDate,
   }) async {
     try {
       await _repository.addOrUpdateManualItem(
@@ -111,10 +135,29 @@ class InventoryProvider extends ChangeNotifier {
         unit: unit,
         dateStr: selectedDateStr,
         category: category,
+        expiryDate: expiryDate,
       );
       await loadInventory();
     } catch (e) {
-      _errorMessage = 'Ошибка добавления товара: $e';
+      if (e.toString().contains('UNIQUE constraint failed') || e.toString().contains('DatabaseException')) {
+        DatabaseHelper.resetDatabaseInstance();
+        try {
+          await _repository.addOrUpdateManualItem(
+            rawName: rawName,
+            quantity: quantity,
+            unit: unit,
+            dateStr: selectedDateStr,
+            category: category,
+            expiryDate: expiryDate,
+          );
+          await loadInventory();
+          return;
+        } catch (e2) {
+          _errorMessage = 'Ошибка добавления товара: $e2';
+        }
+      } else {
+        _errorMessage = 'Ошибка добавления товара: $e';
+      }
       notifyListeners();
     }
   }
@@ -129,6 +172,16 @@ class InventoryProvider extends ChangeNotifier {
       }
     } catch (e) {
       _errorMessage = 'Ошибка при изменении количества: $e';
+      notifyListeners();
+    }
+  }
+
+  Future<void> updateItemExpiryDate(String inventoryId, DateTime newExpiryDate) async {
+    try {
+      await _repository.updateItemExpiryDate(inventoryId, newExpiryDate);
+      await loadInventory();
+    } catch (e) {
+      _errorMessage = 'Ошибка при обновлении срока годности: $e';
       notifyListeners();
     }
   }

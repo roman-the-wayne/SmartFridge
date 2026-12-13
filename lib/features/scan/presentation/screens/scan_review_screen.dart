@@ -126,9 +126,18 @@ class ScanReviewScreen extends StatelessWidget {
                                 item.rawName,
                                 style: const TextStyle(fontWeight: FontWeight.w600),
                               ),
-                              subtitle: item.matchedProductName != null
-                                  ? Text('Каталог: ${item.matchedProductName}')
-                                  : null,
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (item.matchedProductName != null)
+                                    Text('Каталог: ${item.matchedProductName}'),
+                                  if (item.expiryDate != null)
+                                    Text(
+                                      'Годен до: ${item.expiryDate!.day.toString().padLeft(2, '0')}.${item.expiryDate!.month.toString().padLeft(2, '0')}.${item.expiryDate!.year}',
+                                      style: const TextStyle(color: Colors.deepPurple, fontSize: 12, fontWeight: FontWeight.w500),
+                                    ),
+                                ],
+                              ),
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [

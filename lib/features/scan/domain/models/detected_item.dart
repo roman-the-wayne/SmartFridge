@@ -7,6 +7,7 @@ class DetectedItem {
   double quantity;
   String unit;
   double confidence;
+  DateTime? expiryDate;
 
   DetectedItem({
     required this.id,
@@ -17,6 +18,7 @@ class DetectedItem {
     required this.quantity,
     required this.unit,
     this.confidence = 1.0,
+    this.expiryDate,
   });
 
   Map<String, dynamic> toMap() {
@@ -41,6 +43,7 @@ class DetectedItem {
       quantity: (map['quantity'] as num).toDouble(),
       unit: map['unit'] as String,
       confidence: (map['confidence'] as num?)?.toDouble() ?? 1.0,
+      expiryDate: map['expiry_date'] != null ? DateTime.parse(map['expiry_date'] as String) : null,
     );
   }
 
@@ -64,6 +67,7 @@ class DetectedItem {
     double? quantity,
     String? unit,
     double? confidence,
+    DateTime? expiryDate,
   }) {
     return DetectedItem(
       id: id ?? this.id,
@@ -74,6 +78,7 @@ class DetectedItem {
       quantity: quantity ?? this.quantity,
       unit: unit ?? this.unit,
       confidence: confidence ?? this.confidence,
+      expiryDate: expiryDate ?? this.expiryDate,
     );
   }
 }

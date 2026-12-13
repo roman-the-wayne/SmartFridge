@@ -36,17 +36,40 @@ class CatalogRepository {
     return null;
   }
 
-  Future<ProductCatalogItem> createOrGetProduct(String rawName, String category, String defaultUnit) async {
+  Future<ProductCatalogItem> createOrGetProduct(
+    String rawName,
+    String category,
+    String defaultUnit, {
+    int? defaultShelfLifeDays,
+  }) async {
     final matched = await matchProductByRawName(rawName);
     if (matched != null) return matched;
 
     final db = await dbHelper.database;
     final id = 'prod_${DateTime.now().millisecondsSinceEpoch}';
+
+    int shelfLife = defaultShelfLifeDays ?? 7;
+    if (defaultShelfLifeDays == null) {
+      final catLower = category.toLowerCase();
+      if (catLower.contains('молоч')) {
+        shelfLife = 7;
+      } else if (catLower.contains('мясо') || catLower.contains('колбас')) {
+        shelfLife = 5;
+      } else if (catLower.contains('фрукт')) {
+        shelfLife = 14;
+      } else if (catLower.contains('овощ')) {
+        shelfLife = 7;
+      } else if (catLower.contains('напит')) {
+        shelfLife = 30;
+      }
+    }
+
     final newItem = ProductCatalogItem(
       id: id,
       canonicalName: rawName.trim(),
       category: category,
       defaultUnit: defaultUnit,
+      defaultShelfLifeDays: shelfLife,
       createdAt: DateTime.now(),
     );
 
